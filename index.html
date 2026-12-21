@@ -466,6 +466,27 @@
       </div>
 
       <div class="card">
+        <div class="section-title">☁️ 雲端同步（Google 試算表）</div>
+        <div class="field">
+          <label for="cloud-url">Apps Script 網頁應用程式網址</label>
+          <input type="url" id="cloud-url" placeholder="https://script.google.com/macros/s/.../exec" onchange="saveCloudConfig()" />
+        </div>
+        <div class="field">
+          <label for="cloud-key">同步密碼（選填，需與腳本 SYNC_KEY 一致）</label>
+          <input type="password" id="cloud-key" placeholder="未設定密碼可留空" onchange="saveCloudConfig()" />
+        </div>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.88rem; margin-bottom:10px; cursor:pointer;">
+          <input type="checkbox" id="cloud-auto" onchange="saveCloudConfig()" />
+          <span>每次記帳或修改後自動上傳到雲端</span>
+        </label>
+        <div class="row-2">
+          <button type="button" class="btn" onclick="pushToCloud(true)">⬆️ 上傳到雲端</button>
+          <button type="button" class="btn btn-secondary" onclick="pullFromCloud()">⬇️ 從雲端還原</button>
+        </div>
+        <p class="muted" id="cloud-status" style="margin:8px 0 0;">尚未設定雲端同步網址。</p>
+      </div>
+
+      <div class="card">
         <div class="section-title">💾 資料備份與匯出</div>
         <div style="display:grid; gap:8px;">
           <button type="button" class="btn btn-block" onclick="exportCSV()">匯出 CSV / Excel 報表</button>
@@ -695,6 +716,7 @@
 
     function saveState() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      scheduleAutoCloudSync();
     }
 
     let state = loadState();
@@ -1395,6 +1417,114 @@
       return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     }
 
+    const CLOUD_KEY = "simple_ledger_cloud_v1";
+    let cloudSyncTimer = null;
+
+    function loadCloudConfig() {
+      try {
+        const raw = localStorage.getItem(CLOUD_KEY);
+        return raw ? { url: "", key: "", autoSync: false, lastSync: "", ...JSON.parse(raw) } : { url: "", key: "", autoSync: false, lastSync: "" };
+      } catch {
+        return { url: "", key: "", autoSync: false, lastSync: "" };
+      }
+    }
+
+    let cloudConfig = loadCloudConfig();
+
+    function renderCloudConfig() {
+      const urlEl = document.getElementById("cloud-url");
+      const keyEl = document.getElementById("cloud-key");
+      const autoEl = document.getElementById("cloud-auto");
+      const statusEl = document.getElementById("cloud-status");
+      if (!urlEl) return;
+      urlEl.value = cloudConfig.url || "";
+      keyEl.value = cloudConfig.key || "";
+      autoEl.checked = !!cloudConfig.autoSync;
+      if (!cloudConfig.url) statusEl.textContent = "尚未設定雲端同步網址。";
+      else if (cloudConfig.lastSync) statusEl.textContent = `上次同步：${cloudConfig.lastSync}`;
+      else statusEl.textContent = "已設定網址，請點「上傳到雲端」測試連線。";
+    }
+
+    function saveCloudConfig() {
+      cloudConfig.url = (document.getElementById("cloud-url").value || "").trim();
+      cloudConfig.key = (document.getElementById("cloud-key").value || "").trim();
+      cloudConfig.autoSync = !!document.getElementById("cloud-auto").checked;
+      try { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudConfig)); } catch {}
+      renderCloudConfig();
+      showToast("已儲存雲端同步設定");
+    }
+
+    function scheduleAutoCloudSync() {
+      if (!cloudConfig.autoSync || !cloudConfig.url) return;
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(() => pushToCloud(false), 1200);
+    }
+
+    function setCloudStatus(text) {
+      const el = document.getElementById("cloud-status");
+      if (el) el.textContent = text;
+    }
+
+    async function pushToCloud(showMessage = true) {
+      if (!cloudConfig.url) {
+        if (showMessage) showToast("請先填入 Apps Script 網址");
+        return;
+      }
+      setCloudStatus("上傳中…");
+      try {
+        const res = await fetch(cloudConfig.url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ key: cloudConfig.key, state })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || "上傳失敗");
+        const nowStr = new Date().toLocaleString("zh-TW");
+        cloudConfig.lastSync = nowStr;
+        try { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudConfig)); } catch {}
+        setCloudStatus(`上傳成功（${data.count ?? state.transactions.length} 筆）｜${nowStr}`);
+        if (showMessage) showToast("已同步到 Google 試算表！");
+      } catch (err) {
+        setCloudStatus(`上傳失敗：${err.message || err}`);
+        if (showMessage) showToast("雲端上傳失敗，請檢查網址與權限");
+      }
+    }
+
+    async function pullFromCloud() {
+      if (!cloudConfig.url) {
+        showToast("請先填入 Apps Script 網址");
+        return;
+      }
+      setCloudStatus("讀取雲端資料中…");
+      try {
+        const sep = cloudConfig.url.includes("?") ? "&" : "?";
+        const url = `${cloudConfig.url}${sep}action=get&key=${encodeURIComponent(cloudConfig.key || "")}`;
+        const res = await fetch(url, { method: "GET", redirect: "follow" });
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || "讀取失敗");
+        if (data.empty || !data.state) {
+          setCloudStatus("雲端試算表目前是空的，請先按「上傳到雲端」。");
+          showToast("雲端尚無資料");
+          return;
+        }
+        if (!confirm(`找到雲端備份（${(data.state.transactions || []).length} 筆紀錄）。確定要覆蓋目前裝置的資料嗎？`)) {
+          renderCloudConfig();
+          return;
+        }
+        state = { ...getDefaultState(), ...data.state };
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+        cloudConfig.lastSync = new Date().toLocaleString("zh-TW");
+        try { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudConfig)); } catch {}
+        applyTheme(state.theme);
+        renderAll();
+        setCloudStatus(`還原成功（${state.transactions.length} 筆）｜${cloudConfig.lastSync}`);
+        showToast("已從雲端還原資料！");
+      } catch (err) {
+        setCloudStatus(`還原失敗：${err.message || err}`);
+        showToast("雲端讀取失敗，請檢查網址與密碼");
+      }
+    }
+
     function renderAll() {
       renderHome();
       renderStats();
@@ -1402,6 +1532,7 @@
       renderRecurring();
       renderThemes();
       renderCustomCats();
+      renderCloudConfig();
     }
 
     // Init

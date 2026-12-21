@@ -1,4 +1,4 @@
-const CACHE_NAME = "simple-ledger-lite-v3";
+const CACHE_NAME = "simple-ledger-lite-v4";
 const ASSETS = [
   "./",
   "./index.html",
@@ -25,6 +25,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const req = event.request;
+  if (!req.url.startsWith(self.location.origin)) return;
   const isPage = req.mode === "navigate" || req.url.endsWith("/index.html") || req.url.endsWith("/");
   if (isPage) {
     event.respondWith(
