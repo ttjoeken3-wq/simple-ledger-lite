@@ -1,0 +1,19 @@
+{
+  "name": "簡單記帳 Lite",
+  "short_name": "簡單記帳",
+  "description": "免費、無廣告、離線可用的個人記帳 PWA App，含主題色、預算管理、固定收支、隱藏結餘與 CSV 匯出。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf7f2",
+  "theme_color": "#c97a4a",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
