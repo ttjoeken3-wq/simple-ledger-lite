@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-title" content="簡單記帳" />
   <meta name="theme-color" content="#c97a4a" id="meta-theme-color" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" href="icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="icon" href="icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <title>簡單記帳 Lite</title>
   <style>
     :root {
@@ -303,6 +303,21 @@
     .cat-btn .ico { font-size: 1.3rem; }
     .cat-btn.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-dark); }
     [data-theme="dark"] .cat-btn.active { color: #ffd4b8; }
+    .cat-btn.manage { border-style: dashed; color: var(--primary); }
+    .emoji-picker {
+      display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 8px;
+    }
+    .emoji-opt {
+      border: 1px solid var(--border); background: var(--bg); border-radius: 9px;
+      height: 36px; font-size: 1.15rem; cursor: pointer; display: grid; place-items: center;
+    }
+    .emoji-opt.active { border-color: var(--primary); background: var(--primary-soft); }
+    .install-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--primary-soft); border: 1px solid var(--primary);
+      border-radius: 14px; padding: 10px 12px; margin-bottom: 12px;
+    }
+    .install-banner.show { display: flex; }
 
     .keypad {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px;
@@ -348,6 +363,11 @@
 
     <!-- View 1: Home / Transactions -->
     <main id="view-home" class="view active">
+      <div class="install-banner" id="install-banner">
+        <span style="font-size:0.86rem; font-weight:700;">📲 可直接安裝成手機 App</span>
+        <button type="button" class="btn btn-sm" onclick="triggerInstallPWA()">立即安裝</button>
+      </div>
+
       <section class="card hero-card">
         <div class="hero-label">
           <span>本月結餘</span>
@@ -437,16 +457,11 @@
       </div>
 
       <div class="card">
-        <div class="section-title">🏷️ 自訂分類</div>
-        <div class="row-2" style="grid-template-columns: 60px 1fr 78px auto; gap:6px; margin-bottom:10px;">
-          <input type="text" id="new-cat-icon" placeholder="☕" maxlength="2" style="text-align:center; padding:8px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text);" />
-          <input type="text" id="new-cat-name" placeholder="分類名稱" maxlength="8" style="padding:8px 10px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text);" />
-          <select id="new-cat-type" style="padding:8px 4px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text);">
-            <option value="expense">支出</option>
-            <option value="income">收入</option>
-          </select>
-          <button type="button" class="btn btn-sm" onclick="addCustomCategory()">新增</button>
+        <div class="section-title">
+          <span>🏷️ 自訂消費與收入分類</span>
+          <button type="button" class="btn btn-sm" onclick="openCatModal()">＋新增分類</button>
         </div>
+        <p class="muted" style="margin:0 0 8px;">可隨時新增、修改名稱與圖示，或移除不常用的分類。點記帳面板的「＋管理」也能快速開啟。</p>
         <div id="custom-cat-list"></div>
       </div>
 
@@ -585,6 +600,39 @@
         </select>
       </div>
       <button type="button" class="btn btn-block" onclick="saveRecurring()">新增固定收支</button>
+    </div>
+  </div>
+
+  <!-- Category Add / Edit Modal -->
+  <div class="modal-backdrop" id="cat-modal" onclick="if(event.target===this) closeCatModal()">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h2 id="cat-modal-title">新增分類</h2>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeCatModal()">關閉</button>
+      </div>
+      <div class="field">
+        <label>類型</label>
+        <select id="cat-edit-type">
+          <option value="expense">支出分類</option>
+          <option value="income">收入分類</option>
+        </select>
+      </div>
+      <div class="row-2" style="grid-template-columns: 76px 1fr;">
+        <div class="field">
+          <label>圖示</label>
+          <input type="text" id="cat-edit-icon" value="☕" maxlength="4" style="text-align:center; font-size:1.3rem;" />
+        </div>
+        <div class="field">
+          <label>分類名稱</label>
+          <input type="text" id="cat-edit-name" placeholder="例如：咖啡、寵物、旅遊" maxlength="10" />
+        </div>
+      </div>
+      <div class="field">
+        <label>快選圖示</label>
+        <div class="emoji-picker" id="emoji-picker"></div>
+      </div>
+      <button type="button" class="btn btn-block" onclick="saveCatModal()">儲存分類</button>
     </div>
   </div>
 
@@ -940,23 +988,89 @@
       document.getElementById("custom-cat-list").innerHTML = state.categories.map(c => `
         <div class="list-row">
           <span>${c.icon} ${escapeHtml(c.name)} <span class="tag">${c.type === "income" ? "收入" : "支出"}</span></span>
-          ${state.categories.filter(x => x.type === c.type).length > 1
-            ? `<button type="button" class="btn btn-danger btn-sm" onclick="deleteCategory('${c.id}')">移除</button>`
-            : `<span class="muted">預設</span>`}
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openCatModal('${c.id}')">編輯</button>
+            ${state.categories.filter(x => x.type === c.type).length > 1
+              ? `<button type="button" class="btn btn-danger btn-sm" onclick="deleteCategory('${c.id}')">移除</button>`
+              : ``}
+          </div>
         </div>`).join("");
     }
 
-    function addCustomCategory() {
-      const icon = document.getElementById("new-cat-icon").value.trim() || "🏷️";
-      const name = document.getElementById("new-cat-name").value.trim();
-      const type = document.getElementById("new-cat-type").value;
+    const QUICK_EMOJIS = [
+      "🍱","🍜","☕","🧋","🍰","🍺","🛒","🛍️",
+      "🚇","⛽","🚗","✈️","🏠","💡","📱","🌐",
+      "🎮","🎬","🎵","📚","🏋️","💊","🐶","🎁",
+      "💰","💼","📈","🏦","✨","🧾","💄","👕"
+    ];
+    let editingCatId = null;
+
+    function openCatModal(catId = null, defaultType = null) {
+      editingCatId = catId;
+      const titleEl = document.getElementById("cat-modal-title");
+      const typeEl = document.getElementById("cat-edit-type");
+      const iconEl = document.getElementById("cat-edit-icon");
+      const nameEl = document.getElementById("cat-edit-name");
+      if (catId) {
+        const c = state.categories.find(x => x.id === catId);
+        if (!c) return;
+        titleEl.textContent = "編輯分類";
+        typeEl.value = c.type;
+        typeEl.disabled = true;
+        iconEl.value = c.icon;
+        nameEl.value = c.name;
+      } else {
+        titleEl.textContent = "新增分類";
+        typeEl.disabled = false;
+        typeEl.value = defaultType || txType || "expense";
+        iconEl.value = "☕";
+        nameEl.value = "";
+      }
+      renderEmojiPicker(iconEl.value);
+      document.getElementById("cat-modal").classList.add("open");
+    }
+
+    function closeCatModal() {
+      document.getElementById("cat-modal").classList.remove("open");
+    }
+
+    function renderEmojiPicker(selected) {
+      document.getElementById("emoji-picker").innerHTML = QUICK_EMOJIS.map(e =>
+        `<button type="button" class="emoji-opt ${e === selected ? "active" : ""}" onclick="pickEmoji('${e}')">${e}</button>`
+      ).join("");
+    }
+
+    function pickEmoji(e) {
+      document.getElementById("cat-edit-icon").value = e;
+      renderEmojiPicker(e);
+    }
+
+    function saveCatModal() {
+      const icon = document.getElementById("cat-edit-icon").value.trim() || "🏷️";
+      const name = document.getElementById("cat-edit-name").value.trim();
+      const type = document.getElementById("cat-edit-type").value;
       if (!name) { showToast("請輸入分類名稱"); return; }
-      state.categories.push({ id: "cat_" + uid(), name, icon, type });
+      if (editingCatId) {
+        const idx = state.categories.findIndex(c => c.id === editingCatId);
+        if (idx >= 0) {
+          state.categories[idx] = { ...state.categories[idx], icon, name };
+          showToast(`已更新分類「${name}」`);
+        }
+      } else {
+        const newCat = { id: "cat_" + uid(), name, icon, type };
+        state.categories.push(newCat);
+        if (document.getElementById("tx-modal").classList.contains("open") && txType === type) {
+          txCatId = newCat.id;
+        }
+        showToast(`已新增分類「${name}」`);
+      }
       saveState();
-      document.getElementById("new-cat-icon").value = "";
-      document.getElementById("new-cat-name").value = "";
+      closeCatModal();
       renderCustomCats();
-      showToast(`已新增分類「${name}」`);
+      renderBudget();
+      renderHome();
+      renderStats();
+      if (document.getElementById("tx-modal").classList.contains("open")) updateTxModalUI();
     }
 
     function deleteCategory(id) {
@@ -964,6 +1078,7 @@
       state.categories = state.categories.filter(c => c.id !== id);
       saveState();
       renderCustomCats();
+      renderBudget();
       showToast("已移除分類");
     }
 
@@ -1107,7 +1222,11 @@
         <button type="button" class="cat-btn ${c.id === txCatId ? "active" : ""}" onclick="txCatId='${c.id}'; updateTxModalUI();">
           <span class="ico">${c.icon}</span>
           <span>${escapeHtml(c.name)}</span>
-        </button>`).join("");
+        </button>`).join("") + `
+        <button type="button" class="cat-btn manage" onclick="openCatModal(null, '${txType}')">
+          <span class="ico">＋</span>
+          <span>自訂分類</span>
+        </button>`;
     }
 
     function padInput(val) {
@@ -1252,6 +1371,30 @@
     applyTheme(state.theme);
     applyRecurringForMonth(currentMonth, false);
     renderAll();
+
+    let deferredInstallPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const banner = document.getElementById("install-banner");
+      if (banner) banner.classList.add("show");
+    });
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      const banner = document.getElementById("install-banner");
+      if (banner) banner.classList.remove("show");
+      showToast("已安裝「簡單記帳」到桌面！");
+    });
+    async function triggerInstallPWA() {
+      if (!deferredInstallPrompt) {
+        showToast("請用瀏覽器選單點「安裝應用程式」或「加入主畫面」");
+        return;
+      }
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById("install-banner").classList.remove("show");
+    }
 
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
