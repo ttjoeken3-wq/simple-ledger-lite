@@ -304,6 +304,17 @@
     .cat-btn.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-dark); }
     [data-theme="dark"] .cat-btn.active { color: #ffd4b8; }
     .cat-btn.manage { border-style: dashed; color: var(--primary); }
+    .note-chips {
+      display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto;
+      padding: 6px 0 2px; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    }
+    .note-chips::-webkit-scrollbar { display: none; }
+    .note-chip {
+      flex-shrink: 0; border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text); border-radius: 999px; padding: 5px 11px;
+      font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    }
+    .note-chip:active { background: var(--primary-soft); border-color: var(--primary); }
     .emoji-picker {
       display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 8px;
     }
@@ -552,7 +563,8 @@
       </div>
 
       <div class="field" style="margin-bottom:8px;">
-        <input type="text" id="tx-note" placeholder="備註（選填，例如：午餐便當）" />
+        <input type="text" id="tx-note" placeholder="備註（選填，例如：午餐、全家）" oninput="renderNoteChips()" />
+        <div class="note-chips" id="tx-note-chips" aria-label="常用消費品項"></div>
       </div>
 
       <div class="keypad">
@@ -1286,6 +1298,63 @@
           <span class="ico">⚙️</span>
           <span>刪改分類</span>
         </button>`;
+      renderNoteChips();
+    }
+
+    let currentNoteChips = [];
+    function getNoteSuggestions(query = "") {
+      const stats = {};
+      state.transactions.forEach(t => {
+        const note = (t.note || "").trim();
+        if (!note || t.type !== txType) return;
+        if (!stats[note]) {
+          stats[note] = { note, count: 0, lastAt: 0, catId: t.catId, lastAmount: t.amount };
+        }
+        stats[note].count++;
+        const ts = t.createdAt || new Date((t.date || "1970-01-01") + "T00:00:00").getTime();
+        if (ts >= stats[note].lastAt) {
+          stats[note].lastAt = ts;
+          stats[note].catId = t.catId;
+          stats[note].lastAmount = t.amount;
+        }
+      });
+      const q = query.trim().toLowerCase();
+      return Object.values(stats)
+        .filter(item => !q || item.note.toLowerCase().includes(q))
+        .sort((a, b) => {
+          const aMatch = a.catId === txCatId ? 1 : 0;
+          const bMatch = b.catId === txCatId ? 1 : 0;
+          if (aMatch !== bMatch) return bMatch - aMatch;
+          if (b.count !== a.count) return b.count - a.count;
+          return b.lastAt - a.lastAt;
+        })
+        .slice(0, 10);
+    }
+
+    function renderNoteChips() {
+      const el = document.getElementById("tx-note-chips");
+      if (!el) return;
+      const inputVal = (document.getElementById("tx-note")?.value || "").trim();
+      currentNoteChips = getNoteSuggestions(inputVal);
+      if (!currentNoteChips.length) {
+        el.style.display = "none";
+        el.innerHTML = "";
+        return;
+      }
+      el.style.display = "flex";
+      el.innerHTML = currentNoteChips.map((item, idx) =>
+        `<button type="button" class="note-chip" onclick="pickNoteChip(${idx})">${escapeHtml(item.note)}</button>`
+      ).join("");
+    }
+
+    function pickNoteChip(idx) {
+      const item = currentNoteChips[idx];
+      if (!item) return;
+      document.getElementById("tx-note").value = item.note;
+      if (item.catId && state.categories.some(c => c.id === item.catId && c.type === txType)) {
+        txCatId = item.catId;
+      }
+      updateTxModalUI();
     }
 
     function padInput(val) {
