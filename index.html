@@ -223,11 +223,39 @@
       display: grid; grid-template-columns: 1fr 1fr;
       background: var(--surface-2); border-radius: 12px; padding: 3px; margin-bottom: 12px;
     }
+    .seg.seg-3 { grid-template-columns: 1fr 1fr 1fr; }
     .seg button {
       border: 0; background: transparent; color: var(--muted);
       padding: 8px; border-radius: 9px; font-weight: 700; font-size: 0.9rem; cursor: pointer;
     }
     .seg button.active { background: var(--surface); color: var(--text); box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+
+    .hero-balance, .hero-mini strong, .tx-amount, .amount-display .val, .acc-bal, .nw-val {
+      font-variant-numeric: tabular-nums;
+    }
+    .tx-amount.transfer { color: var(--primary); }
+    .nw-card {
+      background: linear-gradient(145deg, var(--surface) 0%, var(--surface-2) 100%);
+      border: 1px solid var(--border);
+    }
+    .nw-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+    .nw-label { font-size: 0.82rem; color: var(--muted); font-weight: 700; }
+    .nw-val { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.5px; }
+    .acc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .acc-tile {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 12px;
+    }
+    .acc-name { font-size: 0.78rem; color: var(--muted); font-weight: 600; margin-bottom: 3px; }
+    .acc-bal { font-size: 1rem; font-weight: 800; }
+    .trend-legend { display: flex; gap: 12px; font-size: 0.78rem; color: var(--muted); margin-top: 6px; justify-content: center; }
+    .trend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+    .env-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+    .env-tile {
+      background: var(--surface-2); border-radius: 12px; padding: 9px 8px; text-align: center;
+    }
+    .env-tile span { display: block; font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+    .env-tile strong { font-size: 0.92rem; font-variant-numeric: tabular-nums; }
 
     /* Stats */
     .donut-wrap { display: flex; flex-direction: column; align-items: center; padding: 8px 0 4px; }
@@ -410,6 +438,7 @@
           <option value="all">全部</option>
           <option value="expense">支出</option>
           <option value="income">收入</option>
+          <option value="transfer">轉帳</option>
         </select>
       </div>
 
@@ -418,6 +447,14 @@
 
     <!-- View 2: Stats -->
     <section id="view-stats" class="view">
+      <div class="card nw-card" id="networth-card"></div>
+      <div class="card">
+        <div class="section-title">
+          <span>近 6 個月收支趨勢</span>
+          <span class="muted">不含轉帳</span>
+        </div>
+        <div id="trend-chart"></div>
+      </div>
       <div class="card">
         <div class="seg">
           <button type="button" id="stats-tab-expense" class="active" onclick="setStatsType('expense')">支出分析</button>
@@ -440,6 +477,7 @@
           <button type="button" class="btn" onclick="saveTotalBudget()">儲存</button>
         </div>
         <div id="total-budget-status" style="margin-top:12px;"></div>
+        <div id="envelope-summary"></div>
       </div>
       <div class="card">
         <div class="section-title">
@@ -460,6 +498,12 @@
         <p class="muted" style="margin:0 0 8px;">開啟 App 時會自動為本月產生尚未建立的固定收支紀錄。</p>
         <div id="recurring-list"></div>
         <button type="button" class="btn btn-secondary btn-block" style="margin-top:10px;" onclick="applyRecurringForMonth(currentMonth, true)">立即套用到本月</button>
+      </div>
+
+      <div class="card">
+        <div class="section-title">💳 帳戶期初餘額</div>
+        <p class="muted" style="margin:0 0 8px;">設定各帳戶的起始金額，統計頁就會即時算出總淨資產與每個帳戶餘額。</p>
+        <div id="account-init-list"></div>
       </div>
 
       <div class="card">
@@ -534,9 +578,10 @@
         </div>
       </div>
 
-      <div class="seg">
+      <div class="seg seg-3">
         <button type="button" id="tx-type-expense" class="active" onclick="setTxType('expense')">支出</button>
         <button type="button" id="tx-type-income" onclick="setTxType('income')">收入</button>
+        <button type="button" id="tx-type-transfer" onclick="setTxType('transfer')">轉帳</button>
       </div>
 
       <div class="amount-display">
@@ -552,7 +597,7 @@
           <input type="date" id="tx-date" />
         </div>
         <div class="field" style="margin-bottom:8px;">
-          <label for="tx-account">帳戶</label>
+          <label for="tx-account" id="tx-account-label">帳戶</label>
           <select id="tx-account">
             <option value="現金">現金</option>
             <option value="銀行">銀行</option>
@@ -560,6 +605,16 @@
             <option value="行動支付">行動支付</option>
           </select>
         </div>
+      </div>
+
+      <div class="field" id="tx-to-account-wrap" style="margin-bottom:8px; display:none;">
+        <label for="tx-to-account">轉入帳戶</label>
+        <select id="tx-to-account">
+          <option value="銀行">銀行</option>
+          <option value="現金">現金</option>
+          <option value="信用卡">信用卡</option>
+          <option value="行動支付">行動支付</option>
+        </select>
       </div>
 
       <div class="field" style="margin-bottom:8px;">
@@ -701,6 +756,8 @@
       { id: "other_inc", name: "其他", icon: "✨", type: "income" }
     ];
 
+    const ACCOUNTS = ["現金", "銀行", "信用卡", "行動支付"];
+    const ACCOUNT_ICONS = { "現金": "💵", "銀行": "🏦", "信用卡": "💳", "行動支付": "📱" };
     const CHART_COLORS = ["#c97a4a", "#4e8c72", "#4f78a8", "#d16b86", "#7c68b8", "#d98a1c", "#4aa3a3", "#8d7b68"];
 
     function getDefaultState() {
@@ -709,6 +766,7 @@
         hideBalance: false,
         totalBudget: 0,
         catBudgets: {},
+        accountOpening: {},
         categories: [...DEFAULT_CATEGORIES],
         transactions: [],
         recurring: []
@@ -812,7 +870,7 @@
       let income = 0, expense = 0;
       monthTxs.forEach(t => {
         if (t.type === "income") income += t.amount;
-        else expense += t.amount;
+        else if (t.type === "expense") expense += t.amount;
       });
       const balance = income - expense;
       document.getElementById("hero-balance").textContent = fmtMoney(balance);
@@ -868,6 +926,19 @@
         const d = new Date(date + "T00:00:00");
         const label = `${d.getMonth() + 1}/${d.getDate()}（${weekMap[d.getDay()]}）`;
         const rows = items.map(t => {
+          if (t.type === "transfer") {
+            const amtText = state.hideBalance ? "****" : `$${Math.round(t.amount).toLocaleString("zh-TW")}`;
+            const route = `${t.account || "銀行"} → ${t.toAccount || "現金"}`;
+            return `
+            <div class="tx-item" onclick="openTxModal('${t.id}')">
+              <div class="tx-icon">🔄</div>
+              <div class="tx-main">
+                <div class="tx-title">帳戶轉帳 <span class="tag">轉帳</span></div>
+                <div class="tx-sub">${escapeHtml(route)}${t.note ? " · " + escapeHtml(t.note) : ""}</div>
+              </div>
+              <div class="tx-amount transfer">${amtText}</div>
+            </div>`;
+          }
           const cat = getCat(t.catId);
           const sign = t.type === "income" ? "+" : "-";
           const amtText = state.hideBalance ? "****" : `${sign}$${Math.round(t.amount).toLocaleString("zh-TW")}`;
@@ -899,7 +970,109 @@
       renderStats();
     }
 
+    function calcAccountBalances() {
+      const opening = state.accountOpening || {};
+      const bals = {};
+      ACCOUNTS.forEach(a => { bals[a] = Number(opening[a]) || 0; });
+      state.transactions.forEach(t => {
+        const amt = Number(t.amount) || 0;
+        const acc = t.account || "現金";
+        if (bals[acc] === undefined) bals[acc] = 0;
+        if (t.type === "income") {
+          bals[acc] += amt;
+        } else if (t.type === "expense") {
+          bals[acc] -= amt;
+        } else if (t.type === "transfer") {
+          const to = t.toAccount || "現金";
+          if (bals[to] === undefined) bals[to] = 0;
+          bals[acc] -= amt;
+          bals[to] += amt;
+        }
+      });
+      return bals;
+    }
+
+    function renderNetWorth() {
+      const el = document.getElementById("networth-card");
+      if (!el) return;
+      const bals = calcAccountBalances();
+      const total = Object.values(bals).reduce((s, v) => s + v, 0);
+      el.innerHTML = `
+        <div class="nw-head">
+          <div>
+            <div class="nw-label">總淨資產（含轉帳與期初）</div>
+            <div class="nw-val">${fmtMoney(total)}</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="switchView('more'); setTimeout(()=>{ const a=document.getElementById('account-init-list'); if(a) a.scrollIntoView({behavior:'smooth', block:'center'}); }, 60);">期初設定</button>
+        </div>
+        <div class="acc-grid">
+          ${ACCOUNTS.map(a => `
+            <div class="acc-tile">
+              <div class="acc-name">${ACCOUNT_ICONS[a] || "💰"} ${a}</div>
+              <div class="acc-bal" style="color:${(bals[a] || 0) < 0 ? 'var(--expense)' : 'var(--text)'};">${fmtMoney(bals[a] || 0)}</div>
+            </div>`).join("")}
+        </div>`;
+    }
+
+    function renderTrendChart() {
+      const el = document.getElementById("trend-chart");
+      if (!el) return;
+      const [cy, cm] = currentMonth.split("-").map(Number);
+      const months = [];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(cy, cm - 1 - i, 1);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        const txs = getMonthTransactions(key);
+        const inc = txs.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
+        const exp = txs.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+        months.push({ label: `${d.getMonth() + 1}月`, inc, exp, isCurrent: key === currentMonth });
+      }
+      const maxVal = Math.max(100, ...months.flatMap(m => [m.inc, m.exp]));
+      const chartH = 110, baseY = 122, step = 52;
+      const bars = months.map((m, i) => {
+        const x = 18 + i * step;
+        const incH = Math.round((m.inc / maxVal) * chartH);
+        const expH = Math.round((m.exp / maxVal) * chartH);
+        return `
+          <rect x="${x}" y="${baseY - incH}" width="14" height="${Math.max(incH, m.inc > 0 ? 3 : 0)}" rx="4" fill="var(--income)" opacity="${m.isCurrent ? 1 : 0.72}"/>
+          <rect x="${x + 17}" y="${baseY - expH}" width="14" height="${Math.max(expH, m.exp > 0 ? 3 : 0)}" rx="4" fill="var(--expense)" opacity="${m.isCurrent ? 1 : 0.72}"/>
+          <text x="${x + 15.5}" y="140" text-anchor="middle" font-size="11" font-weight="${m.isCurrent ? 800 : 500}" fill="${m.isCurrent ? 'var(--text)' : 'var(--muted)'}">${m.label}</text>`;
+      }).join("");
+      el.innerHTML = `
+        <svg viewBox="0 0 330 148" width="100%" aria-label="近六個月收支趨勢圖">
+          <line x1="8" y1="${baseY}" x2="322" y2="${baseY}" stroke="var(--border)" stroke-width="1"/>
+          ${bars}
+        </svg>
+        <div class="trend-legend">
+          <span><span class="trend-dot" style="background:var(--income);"></span>收入</span>
+          <span><span class="trend-dot" style="background:var(--expense);"></span>支出</span>
+        </div>`;
+    }
+
+    function renderAccountOpening() {
+      const el = document.getElementById("account-init-list");
+      if (!el) return;
+      const opening = state.accountOpening || {};
+      el.innerHTML = ACCOUNTS.map(a => `
+        <div class="list-row">
+          <span style="font-weight:600;">${ACCOUNT_ICONS[a] || "💰"} ${a}</span>
+          <input type="number" value="${opening[a] ?? ""}" placeholder="0"
+            onchange="saveAccountOpening('${a}', this.value)"
+            style="width:120px; padding:6px 8px; border-radius:9px; border:1px solid var(--border); background:var(--bg); color:var(--text); text-align:right; font-variant-numeric:tabular-nums;" />
+        </div>`).join("");
+    }
+
+    function saveAccountOpening(acc, val) {
+      if (!state.accountOpening) state.accountOpening = {};
+      state.accountOpening[acc] = Math.round(Number(val) || 0);
+      saveState();
+      renderNetWorth();
+      showToast(`已更新「${acc}」期初餘額`);
+    }
+
     function renderStats() {
+      renderNetWorth();
+      renderTrendChart();
       const txs = getMonthTransactions(currentMonth).filter(t => t.type === statsType);
       const total = txs.reduce((s, t) => s + t.amount, 0);
       const map = {};
@@ -972,6 +1145,22 @@
       const expCats = state.categories.filter(c => c.type === "expense");
       const byCat = {};
       txs.forEach(t => { byCat[t.catId] = (byCat[t.catId] || 0) + t.amount; });
+
+      const envEl = document.getElementById("envelope-summary");
+      if (envEl) {
+        const allocated = expCats.reduce((s, c) => s + (Number(state.catBudgets[c.id]) || 0), 0);
+        const unalloc = tb - allocated;
+        const [by, bm] = currentMonth.split("-").map(Number);
+        const now = new Date();
+        const daysPassed = (now.getFullYear() === by && now.getMonth() + 1 === bm) ? Math.max(1, now.getDate()) : new Date(by, bm, 0).getDate();
+        const dailyAvg = Math.round(totalExp / daysPassed);
+        envEl.innerHTML = `
+          <div class="env-grid">
+            <div class="env-tile"><span>已分配預算</span><strong>${fmtMoney(allocated)}</strong></div>
+            <div class="env-tile"><span>${unalloc >= 0 ? "未分配" : "超額分配"}</span><strong style="color:${unalloc < 0 ? 'var(--expense)' : 'var(--income)'};">${fmtMoney(Math.abs(unalloc))}</strong></div>
+            <div class="env-tile"><span>本月日均支出</span><strong>${fmtMoney(dailyAvg)}</strong></div>
+          </div>`;
+      }
 
       document.getElementById("cat-budget-list").innerHTML = expCats.map(cat => {
         const limit = Number(state.catBudgets[cat.id]) || 0;
@@ -1254,6 +1443,7 @@
         txExpr = String(tx.amount);
         document.getElementById("tx-date").value = tx.date;
         document.getElementById("tx-account").value = tx.account || "現金";
+        document.getElementById("tx-to-account").value = tx.toAccount || "銀行";
         document.getElementById("tx-note").value = tx.note || "";
       } else {
         document.getElementById("tx-modal-title").textContent = "新增紀錄";
@@ -1275,29 +1465,38 @@
 
     function setTxType(type) {
       txType = type;
-      const cats = state.categories.filter(c => c.type === type);
-      if (!cats.some(c => c.id === txCatId)) txCatId = cats[0]?.id || "";
+      if (type !== "transfer") {
+        const cats = state.categories.filter(c => c.type === type);
+        if (!cats.some(c => c.id === txCatId)) txCatId = cats[0]?.id || "";
+      }
       updateTxModalUI();
     }
 
     function updateTxModalUI() {
       document.getElementById("tx-type-expense").classList.toggle("active", txType === "expense");
       document.getElementById("tx-type-income").classList.toggle("active", txType === "income");
+      document.getElementById("tx-type-transfer").classList.toggle("active", txType === "transfer");
       document.getElementById("tx-amount-display").textContent = txExpr || "0";
-      const cats = state.categories.filter(c => c.type === txType);
-      document.getElementById("tx-cat-grid").innerHTML = cats.map(c => `
-        <button type="button" class="cat-btn ${c.id === txCatId ? "active" : ""}" onclick="txCatId='${c.id}'; updateTxModalUI();">
-          <span class="ico">${c.icon}</span>
-          <span>${escapeHtml(c.name)}</span>
-        </button>`).join("") + `
-        <button type="button" class="cat-btn manage" onclick="openCatModal(null, '${txType}')">
-          <span class="ico">＋</span>
-          <span>新增分類</span>
-        </button>
-        <button type="button" class="cat-btn manage" onclick="openCatManager()">
-          <span class="ico">⚙️</span>
-          <span>刪改分類</span>
-        </button>`;
+      const isTransfer = txType === "transfer";
+      document.getElementById("tx-cat-grid").style.display = isTransfer ? "none" : "grid";
+      document.getElementById("tx-to-account-wrap").style.display = isTransfer ? "block" : "none";
+      document.getElementById("tx-account-label").textContent = isTransfer ? "轉出帳戶" : "帳戶";
+      if (!isTransfer) {
+        const cats = state.categories.filter(c => c.type === txType);
+        document.getElementById("tx-cat-grid").innerHTML = cats.map(c => `
+          <button type="button" class="cat-btn ${c.id === txCatId ? "active" : ""}" onclick="txCatId='${c.id}'; updateTxModalUI();">
+            <span class="ico">${c.icon}</span>
+            <span>${escapeHtml(c.name)}</span>
+          </button>`).join("") + `
+          <button type="button" class="cat-btn manage" onclick="openCatModal(null, '${txType}')">
+            <span class="ico">＋</span>
+            <span>新增分類</span>
+          </button>
+          <button type="button" class="cat-btn manage" onclick="openCatManager()">
+            <span class="ico">⚙️</span>
+            <span>刪改分類</span>
+          </button>`;
+      }
       renderNoteChips();
     }
 
@@ -1390,17 +1589,22 @@
       if (amount <= 0) { showToast("請輸入大於 0 的金額"); return; }
       const date = document.getElementById("tx-date").value || todayStr();
       const account = document.getElementById("tx-account").value;
+      const toAccount = txType === "transfer" ? document.getElementById("tx-to-account").value : undefined;
+      if (txType === "transfer" && account === toAccount) {
+        showToast("轉出與轉入帳戶不能相同");
+        return;
+      }
       const note = document.getElementById("tx-note").value.trim();
 
       if (editingTxId) {
         const idx = state.transactions.findIndex(t => t.id === editingTxId);
         if (idx >= 0) {
-          state.transactions[idx] = { ...state.transactions[idx], type: txType, amount, catId: txCatId, date, account, note };
+          state.transactions[idx] = { ...state.transactions[idx], type: txType, amount, catId: txType === "transfer" ? "transfer" : txCatId, date, account, toAccount, note };
         }
         showToast("已更新紀錄");
       } else {
-        state.transactions.push({ id: uid(), type: txType, amount, catId: txCatId, date, account, note, createdAt: Date.now() });
-        showToast("記帳成功！");
+        state.transactions.push({ id: uid(), type: txType, amount, catId: txType === "transfer" ? "transfer" : txCatId, date, account, toAccount, note, createdAt: Date.now() });
+        showToast(txType === "transfer" ? "轉帳已記錄！" : "記帳成功！");
       }
       currentMonth = date.slice(0, 7);
       saveState();
@@ -1422,13 +1626,14 @@
     function exportCSV() {
       const rows = [["日期", "類型", "分類", "金額", "帳戶", "備註"]];
       [...state.transactions].sort((a, b) => a.date.localeCompare(b.date)).forEach(t => {
+        const isTransfer = t.type === "transfer";
         const cat = getCat(t.catId);
         rows.push([
           t.date,
-          t.type === "income" ? "收入" : "支出",
-          cat.name,
+          isTransfer ? "轉帳" : (t.type === "income" ? "收入" : "支出"),
+          isTransfer ? "帳戶轉帳" : cat.name,
           t.amount,
-          t.account || "",
+          isTransfer ? `${t.account || ""} → ${t.toAccount || ""}` : (t.account || ""),
           (t.note || "").replace(/"/g, '""')
         ]);
       });
@@ -1599,6 +1804,7 @@
       renderStats();
       renderBudget();
       renderRecurring();
+      renderAccountOpening();
       renderThemes();
       renderCustomCats();
       renderCloudConfig();

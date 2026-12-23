@@ -82,12 +82,13 @@ function doPost(e) {
     const rows = [["日期", "類型", "分類", "金額", "帳戶", "備註", "固定收支", "ID"]];
     const sorted = [...state.transactions].sort((a, b) => String(b.date).localeCompare(String(a.date)));
     sorted.forEach(t => {
+      const isTransfer = t.type === "transfer";
       rows.push([
         t.date || "",
-        t.type === "income" ? "收入" : "支出",
-        catMap[t.catId] || "其他",
+        isTransfer ? "轉帳" : (t.type === "income" ? "收入" : "支出"),
+        isTransfer ? "帳戶轉帳" : (catMap[t.catId] || "其他"),
         Number(t.amount) || 0,
-        t.account || "",
+        isTransfer ? ((t.account || "") + " → " + (t.toAccount || "")) : (t.account || ""),
         t.note || "",
         t.recurringKey ? "是" : "",
         t.id || ""
