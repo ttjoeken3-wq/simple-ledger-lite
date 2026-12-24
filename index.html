@@ -546,13 +546,18 @@
         <div style="display:grid; gap:8px;">
           <button type="button" class="btn btn-block" onclick="exportCSV()">匯出 CSV / Excel 報表</button>
           <div class="row-2">
+            <button type="button" class="btn btn-secondary" onclick="document.getElementById('import-csv-file').click()">📥 匯入 CSV 檔</button>
+            <button type="button" class="btn btn-secondary" onclick="openCsvPasteModal()">📋 貼上 CSV 匯入</button>
+          </div>
+          <input type="file" id="import-csv-file" accept=".csv,text/csv" style="display:none;" onchange="importCSVFile(event)" />
+          <div class="row-2">
             <button type="button" class="btn btn-secondary" onclick="exportJSON()">匯出 JSON 備份</button>
             <button type="button" class="btn btn-secondary" onclick="document.getElementById('import-file').click()">匯入 JSON 還原</button>
           </div>
           <input type="file" id="import-file" accept=".json" style="display:none;" onchange="importJSON(event)" />
           <button type="button" class="btn btn-danger btn-block" onclick="resetAllData()">清除所有資料</button>
         </div>
-        <p class="muted" style="margin:10px 0 0;">所有資料僅保存在你的裝置瀏覽器本機，無需登入、無廣告。建議定期匯出 JSON 備份。</p>
+        <p class="muted" style="margin:10px 0 0;">支援本 App 匯出的 CSV，也相容「記帳日期,分類,主分類,次分類,金額,幣別,更新日期,備註」格式（自動去重與建立分類）。資料僅保存在本機或你的 Google 試算表。</p>
       </div>
     </section>
 
@@ -724,6 +729,27 @@
         <button type="button" class="btn btn-danger" id="cat-delete-btn" style="display:none;" onclick="deleteCategoryFromModal()">刪除分類</button>
         <button type="button" class="btn btn-block" style="flex:1;" onclick="saveCatModal()">儲存分類</button>
       </div>
+    </div>
+  </div>
+
+  <!-- CSV Paste Import Modal -->
+  <div class="modal-backdrop" id="csv-modal" onclick="if(event.target===this) closeCsvPasteModal()">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h2>貼上 CSV 匯入帳目</h2>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeCsvPasteModal()">關閉</button>
+      </div>
+      <p class="muted" style="margin:0 0 8px;">直接貼上舊記帳軟體匯出的 CSV 文字（含標題列），會自動辨識日期、分類、金額、備註與付款卡別，並略過重複資料。</p>
+      <div class="field">
+        <textarea id="csv-paste-input" rows="8" placeholder='"記帳日期","分類","主分類","次分類","金額","幣別","更新日期","備註"'
+          style="width:100%; padding:10px; border-radius:12px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:0.82rem; font-family:monospace;"></textarea>
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; font-size:0.86rem; margin-bottom:10px; cursor:pointer;">
+        <input type="checkbox" id="csv-skip-1970" checked />
+        <span>略過異常日期（如 1970/01/01）與金額為 0 的紀錄</span>
+      </label>
+      <button type="button" class="btn btn-block" onclick="importCSVText(document.getElementById('csv-paste-input').value, document.getElementById('csv-skip-1970').checked)">開始匯入</button>
     </div>
   </div>
 
@@ -1640,6 +1666,163 @@
       const csv = "\uFEFF" + rows.map(r => r.map(v => `"${v}"`).join(",")).join("\n");
       downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8;" }), `簡單記帳-${todayStr()}.csv`);
       showToast("已匯出 CSV（Excel 可直接開啟）");
+    }
+
+    function parseCsvRows(text) {
+      const clean = String(text || "").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+      const rows = [];
+      let row = [], cell = "", inQuotes = false;
+      for (let i = 0; i < clean.length; i++) {
+        const ch = clean[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (clean[i + 1] === '"') { cell += '"'; i++; }
+            else inQuotes = false;
+          } else {
+            cell += ch;
+          }
+        } else {
+          if (ch === '"') inQuotes = true;
+          else if (ch === ",") { row.push(cell); cell = ""; }
+          else if (ch === "\n") { row.push(cell); if (row.some(c => c.trim() !== "")) rows.push(row); row = []; cell = ""; }
+          else cell += ch;
+        }
+      }
+      if (cell !== "" || row.length > 0) {
+        row.push(cell);
+        if (row.some(c => c.trim() !== "")) rows.push(row);
+      }
+      return rows;
+    }
+
+    function guessCategoryIcon(name, type) {
+      if (type === "income") {
+        if (/薪|工資/.test(name)) return "💰";
+        if (/獎金|紅包/.test(name)) return "🎁";
+        if (/股|投資/.test(name)) return "📈";
+        return "✨";
+      }
+      const map = [
+        [/早餐|早點/, "🥪"], [/午餐/, "🍱"], [/晚餐/, "🍽️"], [/點心|餅|蛋糕|糖/, "🍰"],
+        [/飲|咖啡|茶/, "🧋"], [/全家|7-11|便利/, "🏪"], [/全聯|超市|家樂福/, "🛒"],
+        [/蝦皮|momo|購物/, "🛍️"], [/日用/, "🧴"], [/交通|加油|停車|牌照/, "🛵"],
+        [/醫|健康|藥|保/, "💊"], [/數位|電信|網路|手機/, "📱"], [/水電|費/, "💡"],
+        [/學|安親|空大/, "📚"], [/貸/, "🏦"], [/剪髮|頭髮/, "✂️"], [/飲食|餐/, "🍜"]
+      ];
+      for (const [re, icon] of map) if (re.test(name)) return icon;
+      return "📌";
+    }
+
+    function guessAccountFromText(sub, note, fallback = "現金") {
+      const s = `${sub || ""} ${note || ""}`;
+      if (/黑狗|國泰|聯邦|賴點|大戶|花旗|快點卡|U卡|玉璽|信用卡/i.test(s)) return "信用卡";
+      if (/悠遊卡|LINE\s*PAY|一卡通/i.test(s)) return "行動支付";
+      if (/薪水|轉給老婆|保險|貸款|網路費|水電|水費|電費|稅/.test(s)) return "銀行";
+      return fallback;
+    }
+
+    function findOrCreateCategory(name, type) {
+      const cleanName = (name || "").trim() || "其他";
+      let found = state.categories.find(c => c.type === type && c.name === cleanName);
+      if (found) return found.id;
+      const newCat = { id: "cat_" + uid(), name: cleanName, icon: guessCategoryIcon(cleanName, type), type };
+      state.categories.push(newCat);
+      return newCat.id;
+    }
+
+    function normalizeDate(raw) {
+      const m = String(raw || "").trim().match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+      if (!m) return "";
+      return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+    }
+
+    function openCsvPasteModal() {
+      document.getElementById("csv-paste-input").value = "";
+      document.getElementById("csv-modal").classList.add("open");
+    }
+    function closeCsvPasteModal() {
+      document.getElementById("csv-modal").classList.remove("open");
+    }
+
+    function importCSVFile(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => importCSVText(reader.result, true);
+      reader.readAsText(file, "utf-8");
+    }
+
+    function importCSVText(text, skipAnomalies = true) {
+      const rows = parseCsvRows(text);
+      if (rows.length < 2) { showToast("找不到可匯入的 CSV 資料"); return; }
+      const header = rows[0].map(h => h.trim());
+      const idx = name => header.indexOf(name);
+
+      // Format A: "記帳日期","分類","主分類","次分類","金額","幣別","更新日期","備註"
+      const isExternal = idx("記帳日期") >= 0 && idx("金額") >= 0;
+      // Format B: "日期","類型","分類","金額","帳戶","備註"
+      const isNative = idx("日期") >= 0 && idx("類型") >= 0 && idx("金額") >= 0;
+      if (!isExternal && !isNative) {
+        showToast("CSV 標題格式不符，請確認包含日期與金額欄位");
+        return;
+      }
+
+      const existingKeys = new Set(
+        state.transactions.map(t => `${t.date}|${t.type}|${Math.round(Number(t.amount) || 0)}|${(t.note || "").trim()}`)
+      );
+
+      let added = 0, skippedDup = 0, skippedBad = 0;
+      const baseTs = Date.now();
+      rows.slice(1).forEach((r, i) => {
+        const rawDate = isExternal ? r[idx("記帳日期")] : r[idx("日期")];
+        const date = normalizeDate(rawDate);
+        const amount = Math.round(Number(String(r[idx("金額")] || "0").replace(/,/g, "")) || 0);
+        if (!date || amount <= 0) { skippedBad++; return; }
+        if (skipAnomalies && date.startsWith("1970-")) { skippedBad++; return; }
+
+        const rawType = isExternal ? (r[idx("分類")] || "").trim() : (r[idx("類型")] || "").trim();
+        const type = rawType === "收入" ? "income" : (rawType === "轉帳" ? "transfer" : "expense");
+        const note = (idx("備註") >= 0 ? r[idx("備註")] : "").trim();
+        const key = `${date}|${type}|${amount}|${note}`;
+        if (existingKeys.has(key)) { skippedDup++; return; }
+
+        let catId = "transfer";
+        let account = "現金";
+        if (isExternal) {
+          const mainCat = (idx("主分類") >= 0 ? r[idx("主分類")] : "").trim();
+          const subCat = (idx("次分類") >= 0 ? r[idx("次分類")] : "").trim();
+          const catName = subCat || mainCat || "其他";
+          if (type !== "transfer") catId = findOrCreateCategory(catName, type);
+          account = guessAccountFromText(subCat, note, "現金");
+        } else {
+          const catName = (idx("分類") >= 0 ? r[idx("分類")] : "").trim() || "其他";
+          if (type !== "transfer") catId = findOrCreateCategory(catName, type);
+          account = (idx("帳戶") >= 0 ? r[idx("帳戶")] : "").trim() || "現金";
+        }
+
+        state.transactions.push({
+          id: uid() + "_" + i,
+          type,
+          amount,
+          catId,
+          date,
+          account,
+          note,
+          createdAt: baseTs - i
+        });
+        existingKeys.add(key);
+        added++;
+      });
+
+      if (added > 0) {
+        const latestDate = state.transactions.map(t => t.date).filter(Boolean).sort().pop();
+        if (latestDate) currentMonth = latestDate.slice(0, 7);
+        saveState();
+      }
+      closeCsvPasteModal();
+      renderAll();
+      showToast(`匯入完成：新增 ${added} 筆（重複 ${skippedDup}、略過 ${skippedBad}）`);
     }
 
     function exportJSON() {
