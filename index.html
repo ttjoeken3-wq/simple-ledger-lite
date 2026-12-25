@@ -1922,15 +1922,33 @@
       if (el) el.textContent = text;
     }
 
+    function syncCloudInputsToConfig() {
+      const urlEl = document.getElementById("cloud-url");
+      const keyEl = document.getElementById("cloud-key");
+      const autoEl = document.getElementById("cloud-auto");
+      if (urlEl) cloudConfig.url = (urlEl.value || "").trim();
+      if (keyEl) cloudConfig.key = (keyEl.value || "").trim();
+      if (autoEl) cloudConfig.autoSync = !!autoEl.checked;
+      try { localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudConfig)); } catch {}
+    }
+
     async function pushToCloud(showMessage = true) {
+      if (showMessage) syncCloudInputsToConfig();
       if (!cloudConfig.url) {
         if (showMessage) showToast("請先填入 Apps Script 網址");
+        return;
+      }
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec(\?.*)?$/.test(cloudConfig.url)) {
+        setCloudStatus("網址格式不正確，請確認以 /exec 結尾（無多餘字元）。");
+        if (showMessage) showToast("網址格式錯誤，請檢查結尾是否為 /exec");
         return;
       }
       setCloudStatus("上傳中…");
       try {
         const res = await fetch(cloudConfig.url, {
           method: "POST",
+          redirect: "follow",
+          cache: "no-store",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({ key: cloudConfig.key, state })
         });
@@ -1942,21 +1960,27 @@
         setCloudStatus(`上傳成功（${data.count ?? state.transactions.length} 筆）｜${nowStr}`);
         if (showMessage) showToast("已同步到 Google 試算表！");
       } catch (err) {
-        setCloudStatus(`上傳失敗：${err.message || err}`);
+        setCloudStatus(`上傳失敗：${err.message || err}（請確認網址結尾為 /exec，且無阻擋 script.google.com 的外掛）`);
         if (showMessage) showToast("雲端上傳失敗，請檢查網址與權限");
       }
     }
 
     async function pullFromCloud() {
+      syncCloudInputsToConfig();
       if (!cloudConfig.url) {
         showToast("請先填入 Apps Script 網址");
+        return;
+      }
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec(\?.*)?$/.test(cloudConfig.url)) {
+        setCloudStatus("網址格式不正確，請確認以 /exec 結尾（無多餘字元）。");
+        showToast("網址格式錯誤，請檢查結尾是否為 /exec");
         return;
       }
       setCloudStatus("讀取雲端資料中…");
       try {
         const sep = cloudConfig.url.includes("?") ? "&" : "?";
         const url = `${cloudConfig.url}${sep}action=get&key=${encodeURIComponent(cloudConfig.key || "")}`;
-        const res = await fetch(url, { method: "GET", redirect: "follow" });
+        const res = await fetch(url, { method: "GET", redirect: "follow", cache: "no-store" });
         const data = await res.json();
         if (!data || !data.ok) throw new Error((data && data.error) || "讀取失敗");
         if (data.empty || !data.state) {
@@ -1977,7 +2001,7 @@
         setCloudStatus(`還原成功（${state.transactions.length} 筆）｜${cloudConfig.lastSync}`);
         showToast("已從雲端還原資料！");
       } catch (err) {
-        setCloudStatus(`還原失敗：${err.message || err}`);
+        setCloudStatus(`還原失敗：${err.message || err}（請確認網址結尾為 /exec，且部署權限為「所有人」）`);
         showToast("雲端讀取失敗，請檢查網址與密碼");
       }
     }
