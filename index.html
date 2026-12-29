@@ -388,6 +388,217 @@
     .key.op { background: var(--surface-2); }
     .key.save { background: var(--primary); color: #fff; border-color: var(--primary); }
 
+    /* Full-screen Redesigned Transaction Modal */
+    #tx-modal { align-items: stretch; background: rgba(0,0,0,0.55); }
+    #tx-modal .tx-sheet {
+      width: 100%; max-width: 480px; height: 100dvh; max-height: 100dvh;
+      margin: 0 auto; background: var(--surface); color: var(--text);
+      display: flex; flex-direction: column; overflow: hidden;
+      padding: calc(8px + var(--safe-top)) 12px calc(12px + var(--safe-bottom));
+      animation: slideUp .18s ease;
+      --tx-accent: var(--primary);
+      --tx-accent-ink: #fff;
+      --tx-chip-active-bg: var(--primary);
+      --tx-chip-active-ink: #fff;
+      --tx-op-bg: #dceefc;
+      --tx-op-ink: #1a5c8a;
+      --tx-ok-bg: #f07b78;
+      --tx-ok-ink: #fff;
+      --tx-key-bg: var(--bg);
+      --tx-key-border: var(--border);
+    }
+    [data-theme="dark"] #tx-modal .tx-sheet {
+      background: #1d1d1b;
+      --tx-accent: #f2c96b;
+      --tx-accent-ink: #1e1b13;
+      --tx-chip-active-bg: #f2c96b;
+      --tx-chip-active-ink: #1e1b13;
+      --tx-op-bg: #79b8e6;
+      --tx-op-ink: #f7fbff;
+      --tx-ok-bg: #f28282;
+      --tx-ok-ink: #fff;
+      --tx-key-bg: #2a2a28;
+      --tx-key-border: #4a4945;
+    }
+    .tx-topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 2px 0 10px; flex-shrink: 0;
+    }
+    .tx-icon-btn {
+      width: 38px; height: 38px; border-radius: 50%; border: none;
+      background: transparent; color: var(--text); font-size: 1.35rem;
+      display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
+    }
+    .tx-icon-btn:active { background: var(--surface-2); }
+    .tx-icon-btn.danger { color: #e25852; font-size: 1.05rem; }
+    .tx-seg {
+      display: flex; align-items: center; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 12px; padding: 3px; flex: 1; max-width: 248px;
+    }
+    [data-theme="dark"] .tx-seg { background: #262624; border-color: #3d3c38; }
+    .tx-seg button {
+      flex: 1; border: none; background: transparent; color: var(--text);
+      font-size: 0.92rem; font-weight: 700; padding: 7px 6px; border-radius: 9px; cursor: pointer;
+      transition: background .15s, color .15s;
+    }
+    .tx-seg button.active { background: var(--tx-accent); color: var(--tx-accent-ink); }
+    .tx-top-actions { display: flex; align-items: center; gap: 2px; min-width: 38px; justify-content: flex-end; }
+
+    /* Scrollable Category Area */
+    .tx-cat-scroll {
+      flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 6px 2px 10px; overscroll-behavior: contain;
+    }
+    .tx-cat-scroll::-webkit-scrollbar { width: 4px; }
+    .tx-cat-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+    .tx-cat-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px;
+    }
+    .tx-cat-btn {
+      border: none; background: transparent; color: var(--text);
+      border-radius: 14px; padding: 8px 4px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      min-width: 0; transition: background .12s, transform .08s;
+    }
+    .tx-cat-btn:active { transform: scale(0.95); background: var(--surface-2); }
+    .tx-cat-btn .ico {
+      width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+      font-size: 1.55rem; line-height: 1;
+    }
+    .tx-cat-btn .lbl {
+      font-size: 0.78rem; font-weight: 600; max-width: 100%;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tx-cat-btn.active { color: var(--tx-accent); }
+    .tx-cat-btn.active .ico {
+      background: rgba(242, 201, 107, 0.16);
+      box-shadow: 0 0 0 1.5px var(--tx-accent);
+    }
+    [data-theme="dark"] .tx-cat-btn.active .ico { background: rgba(242, 201, 107, 0.14); }
+    .tx-cat-btn.add-btn .ico {
+      border: 1.5px solid var(--border); background: var(--surface-2);
+      color: var(--text); font-size: 1.35rem; font-weight: 700; width: 38px; height: 38px;
+    }
+    .tx-cat-btn.add-btn { color: var(--tx-accent); }
+    .tx-cat-btn.manage-btn .ico {
+      border: 1.5px dashed var(--border); font-size: 1.25rem; width: 38px; height: 38px;
+    }
+    .tx-cat-btn.manage-btn { color: var(--muted); }
+
+    .tx-transfer-panel {
+      display: none; flex-direction: column; gap: 12px; padding: 12px 4px;
+    }
+    .tx-transfer-panel .tx-tf-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
+    }
+    .tx-transfer-panel label { display: block; font-size: 0.8rem; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+    .tx-transfer-panel select {
+      width: 100%; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      font-size: 1rem; font-weight: 700;
+    }
+
+    /* Bottom Docked Panel (Amount + Note + Chips + Date + Keypad) */
+    .tx-dock { flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+    .tx-entry-card {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 14px;
+      padding: 8px 10px 8px;
+    }
+    [data-theme="dark"] .tx-entry-card { background: #30302d; border-color: #42413d; }
+    .tx-entry-top {
+      display: flex; align-items: center; gap: 8px; min-height: 40px;
+    }
+    .tx-amount-side {
+      display: flex; align-items: center; gap: 6px; flex: 1.15; min-width: 0;
+    }
+    .tx-sel-ico { font-size: 1.45rem; flex-shrink: 0; line-height: 1; }
+    .tx-cur-pill {
+      background: var(--surface-2); color: var(--text); border-radius: 6px;
+      padding: 2px 6px; font-size: 0.72rem; font-weight: 800; flex-shrink: 0; letter-spacing: 0.3px;
+    }
+    [data-theme="dark"] .tx-cur-pill { background: #4a4944; color: #f5f5f2; }
+    .tx-amount-val {
+      font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.3px;
+    }
+    .tx-amount-val.long { font-size: 1.05rem; }
+    .tx-entry-divider { width: 1.5px; height: 28px; background: var(--border); flex-shrink: 0; }
+    .tx-note-side { flex: 0.95; min-width: 0; display: flex; align-items: center; }
+    .tx-note-side input {
+      width: 100%; border: none; background: transparent; color: var(--text);
+      font-size: 0.92rem; font-weight: 600; padding: 6px 2px; outline: none;
+    }
+    .tx-note-side input::placeholder { color: var(--muted); font-weight: 500; }
+    .tx-entry-card .note-chips { padding: 7px 0 1px; margin-top: 2px; border-top: 1px solid rgba(128,128,128,0.12); }
+    .tx-entry-card .note-chip {
+      background: var(--surface); border-color: var(--border); padding: 4px 11px; font-size: 0.78rem;
+    }
+    [data-theme="dark"] .tx-entry-card .note-chip { background: #ecece8; color: #222; border-color: transparent; }
+    .tx-entry-card .note-chip.active {
+      background: var(--tx-chip-active-bg); color: var(--tx-chip-active-ink); border-color: var(--tx-chip-active-bg);
+    }
+
+    /* Date Switcher + Account Row */
+    .tx-meta-row { display: flex; align-items: center; gap: 6px; }
+    .tx-date-bar {
+      flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between;
+      background: var(--bg); border: 1.5px solid var(--border); border-radius: 999px;
+      padding: 4px 6px; min-height: 40px;
+    }
+    [data-theme="dark"] .tx-date-bar { background: #262624; border-color: #4f4e49; }
+    .tx-date-arrow {
+      width: 30px; height: 30px; border-radius: 50%; border: none;
+      background: transparent; color: var(--text); font-size: 0.95rem;
+      display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
+    }
+    .tx-date-arrow:active { background: var(--surface-2); }
+    .tx-date-center {
+      position: relative; flex: 1; min-width: 0; text-align: center;
+      font-size: 0.88rem; font-weight: 700; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 4px;
+    }
+    .tx-date-center input[type="date"] {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      opacity: 0; cursor: pointer; border: none;
+    }
+    .tx-acct-pill {
+      flex-shrink: 0; height: 40px; border-radius: 999px;
+      border: 1.5px solid var(--border); background: var(--bg); color: var(--text);
+      font-size: 0.82rem; font-weight: 700; padding: 0 10px; max-width: 96px; cursor: pointer;
+    }
+    [data-theme="dark"] .tx-acct-pill { background: #262624; border-color: #4f4e49; }
+
+    /* 5-Column Circular Keypad */
+    .tx-keypad {
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      grid-template-rows: repeat(4, 52px); gap: 8px; padding-top: 2px;
+    }
+    .tx-key {
+      border: 1.5px solid var(--tx-key-border); background: var(--tx-key-bg); color: var(--text);
+      border-radius: 999px; font-size: 1.25rem; font-weight: 800; cursor: pointer;
+      display: grid; place-items: center; user-select: none; -webkit-tap-highlight-color: transparent;
+      transition: transform .06s, filter .1s;
+    }
+    .tx-key:active { transform: scale(0.93); filter: brightness(0.92); }
+    .tx-key.op {
+      background: var(--tx-op-bg); color: var(--tx-op-ink); border-color: transparent;
+      font-size: 1.28rem;
+    }
+    .tx-key.util {
+      background: var(--tx-op-bg); color: var(--tx-op-ink); border-color: transparent;
+      font-size: 1.02rem; font-weight: 800;
+    }
+    .tx-key.ok {
+      grid-column: 5; grid-row: 3 / span 2;
+      background: var(--tx-ok-bg); color: var(--tx-ok-ink); border-color: transparent;
+      font-size: 1.2rem; font-weight: 800; border-radius: 999px;
+    }
+    @media (max-height: 660px) {
+      .tx-keypad { grid-template-rows: repeat(4, 44px); gap: 6px; }
+      .tx-cat-grid { gap: 6px 4px; }
+      .tx-cat-btn .ico { width: 34px; height: 34px; font-size: 1.35rem; }
+    }
+
     /* Toast */
     .toast {
       position: fixed; left: 50%; bottom: calc(88px + var(--safe-bottom)); transform: translateX(-50%);
@@ -593,79 +804,107 @@
     </nav>
   </div>
 
-  <!-- Add / Edit Transaction Modal -->
+  <!-- Add / Edit Transaction Modal (Full-screen redesigned) -->
   <div class="modal-backdrop" id="tx-modal" onclick="if(event.target===this) closeTxModal()">
-    <div class="modal-sheet">
-      <div class="sheet-handle"></div>
-      <div class="sheet-head">
-        <h2 id="tx-modal-title">新增紀錄</h2>
-        <div style="display:flex; gap:6px;">
-          <button type="button" class="btn btn-danger btn-sm" id="tx-delete-btn" style="display:none;" onclick="deleteCurrentTx()">刪除</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="closeTxModal()">關閉</button>
+    <div class="tx-sheet" role="dialog" aria-modal="true" aria-labelledby="tx-modal-title">
+      <div class="tx-topbar">
+        <button type="button" class="tx-icon-btn" aria-label="關閉" onclick="closeTxModal()">‹</button>
+        <div class="tx-seg" role="tablist">
+          <button type="button" id="tx-type-expense" class="active" onclick="setTxType('expense')">支出</button>
+          <button type="button" id="tx-type-income" onclick="setTxType('income')">收入</button>
+          <button type="button" id="tx-type-transfer" onclick="setTxType('transfer')">轉帳</button>
+        </div>
+        <div class="tx-top-actions">
+          <button type="button" class="tx-icon-btn danger" id="tx-delete-btn" aria-label="刪除紀錄" title="刪除" style="display:none;" onclick="deleteCurrentTx()">🗑️</button>
+          <button type="button" class="tx-icon-btn" aria-label="管理分類" title="管理分類" onclick="openCatManager()">⋮</button>
+        </div>
+      </div>
+      <span id="tx-modal-title" style="display:none;">新增紀錄</span>
+
+      <!-- Scrollable Categories Grid -->
+      <div class="tx-cat-scroll" id="tx-cat-scroll">
+        <div class="tx-cat-grid" id="tx-cat-grid"></div>
+        <div class="tx-transfer-panel" id="tx-transfer-panel">
+          <div class="tx-tf-box">
+            <label for="tx-account-transfer">轉出帳戶</label>
+            <select id="tx-account-transfer" onchange="document.getElementById('tx-account').value=this.value">
+              <option value="現金">現金</option>
+              <option value="銀行">銀行</option>
+              <option value="信用卡">信用卡</option>
+              <option value="行動支付">行動支付</option>
+            </select>
+          </div>
+          <div style="text-align:center; font-size:1.3rem; color:var(--muted);">↓</div>
+          <div class="tx-tf-box">
+            <label for="tx-to-account">轉入帳戶</label>
+            <select id="tx-to-account">
+              <option value="銀行">銀行</option>
+              <option value="現金">現金</option>
+              <option value="信用卡">信用卡</option>
+              <option value="行動支付">行動支付</option>
+            </select>
+          </div>
         </div>
       </div>
 
-      <div class="seg seg-3">
-        <button type="button" id="tx-type-expense" class="active" onclick="setTxType('expense')">支出</button>
-        <button type="button" id="tx-type-income" onclick="setTxType('income')">收入</button>
-        <button type="button" id="tx-type-transfer" onclick="setTxType('transfer')">轉帳</button>
-      </div>
-
-      <div class="amount-display">
-        <span class="currency">NT$</span>
-        <span class="val" id="tx-amount-display">0</span>
-      </div>
-
-      <div class="cat-grid" id="tx-cat-grid"></div>
-
-      <div class="row-2">
-        <div class="field" style="margin-bottom:8px;">
-          <label for="tx-date">日期</label>
-          <input type="date" id="tx-date" />
+      <!-- Docked Bottom Controls -->
+      <div class="tx-dock">
+        <div class="tx-entry-card">
+          <div class="tx-entry-top">
+            <div class="tx-amount-side">
+              <span class="tx-sel-ico" id="tx-sel-ico">🍱</span>
+              <span class="tx-cur-pill">TWD</span>
+              <span class="tx-amount-val" id="tx-amount-display">$0</span>
+            </div>
+            <div class="tx-entry-divider"></div>
+            <div class="tx-note-side">
+              <input type="text" id="tx-note" placeholder="輸入備註" oninput="renderNoteChips()" />
+            </div>
+          </div>
+          <div class="note-chips" id="tx-note-chips" aria-label="常用消費品項"></div>
         </div>
-        <div class="field" style="margin-bottom:8px;">
-          <label for="tx-account" id="tx-account-label">帳戶</label>
-          <select id="tx-account">
+
+        <div class="tx-meta-row">
+          <div class="tx-date-bar">
+            <button type="button" class="tx-date-arrow" aria-label="前一天" onclick="shiftTxDate(-1)">◀</button>
+            <div class="tx-date-center" onclick="openTxDatePicker()">
+              <span id="tx-date-label">📅 今天</span>
+              <input type="date" id="tx-date" onchange="updateTxDateLabel()" />
+            </div>
+            <button type="button" class="tx-date-arrow" aria-label="後一天" onclick="shiftTxDate(1)">▶</button>
+          </div>
+          <select id="tx-account" class="tx-acct-pill" aria-label="帳戶" onchange="document.getElementById('tx-account-transfer').value=this.value">
             <option value="現金">現金</option>
             <option value="銀行">銀行</option>
             <option value="信用卡">信用卡</option>
             <option value="行動支付">行動支付</option>
           </select>
         </div>
-      </div>
 
-      <div class="field" id="tx-to-account-wrap" style="margin-bottom:8px; display:none;">
-        <label for="tx-to-account">轉入帳戶</label>
-        <select id="tx-to-account">
-          <option value="銀行">銀行</option>
-          <option value="現金">現金</option>
-          <option value="信用卡">信用卡</option>
-          <option value="行動支付">行動支付</option>
-        </select>
-      </div>
+        <div class="tx-keypad" aria-label="數字計算機">
+          <button type="button" class="tx-key" onclick="padInput('7')">7</button>
+          <button type="button" class="tx-key" onclick="padInput('8')">8</button>
+          <button type="button" class="tx-key" onclick="padInput('9')">9</button>
+          <button type="button" class="tx-key op" aria-label="除以" onclick="padInput('÷')">÷</button>
+          <button type="button" class="tx-key util" aria-label="歸零" onclick="padClear()">AC</button>
 
-      <div class="field" style="margin-bottom:8px;">
-        <input type="text" id="tx-note" placeholder="備註（選填，例如：午餐、全家）" oninput="renderNoteChips()" />
-        <div class="note-chips" id="tx-note-chips" aria-label="常用消費品項"></div>
-      </div>
+          <button type="button" class="tx-key" onclick="padInput('4')">4</button>
+          <button type="button" class="tx-key" onclick="padInput('5')">5</button>
+          <button type="button" class="tx-key" onclick="padInput('6')">6</button>
+          <button type="button" class="tx-key op" aria-label="乘以" onclick="padInput('×')">×</button>
+          <button type="button" class="tx-key util" aria-label="退格" onclick="padBackspace()">←</button>
 
-      <div class="keypad">
-        <button type="button" class="key" onclick="padInput('7')">7</button>
-        <button type="button" class="key" onclick="padInput('8')">8</button>
-        <button type="button" class="key" onclick="padInput('9')">9</button>
-        <button type="button" class="key op" onclick="padBackspace()">⌫</button>
-        <button type="button" class="key" onclick="padInput('4')">4</button>
-        <button type="button" class="key" onclick="padInput('5')">5</button>
-        <button type="button" class="key" onclick="padInput('6')">6</button>
-        <button type="button" class="key op" onclick="padInput('+')">＋</button>
-        <button type="button" class="key" onclick="padInput('1')">1</button>
-        <button type="button" class="key" onclick="padInput('2')">2</button>
-        <button type="button" class="key" onclick="padInput('3')">3</button>
-        <button type="button" class="key op" onclick="padInput('-')">－</button>
-        <button type="button" class="key op" onclick="padClear()">C</button>
-        <button type="button" class="key" onclick="padInput('0')">0</button>
-        <button type="button" class="key" onclick="padInput('00')">00</button>
-        <button type="button" class="key save" onclick="saveTx()">儲存</button>
+          <button type="button" class="tx-key" onclick="padInput('1')">1</button>
+          <button type="button" class="tx-key" onclick="padInput('2')">2</button>
+          <button type="button" class="tx-key" onclick="padInput('3')">3</button>
+          <button type="button" class="tx-key op" aria-label="加" onclick="padInput('+')">+</button>
+          <button type="button" class="tx-key ok" onclick="saveTx()">OK</button>
+
+          <button type="button" class="tx-key" onclick="padInput('00')">00</button>
+          <button type="button" class="tx-key" onclick="padInput('0')">0</button>
+          <button type="button" class="tx-key" onclick="padInput('.')">.</button>
+          <button type="button" class="tx-key op" aria-label="減" onclick="padInput('-')">-</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1577,7 +1816,58 @@
       }
     }
 
-    /* Transaction Modal + Keypad */
+    /* Transaction Modal + 5-Column Calculator Keypad */
+    function formatTxDateLabel(iso) {
+      if (!iso) return "📅 選擇日期";
+      const [y, m, d] = iso.split("-").map(Number);
+      if (!y || !m || !d) return `📅 ${iso}`;
+      const dt = new Date(y, m - 1, d);
+      const weeks = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
+      const today = todayStr();
+      let prefix = "";
+      if (iso === today) prefix = "今天 ";
+      else {
+        const yest = new Date(); yest.setDate(yest.getDate() - 1);
+        const yestStr = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, "0")}-${String(yest.getDate()).padStart(2, "0")}`;
+        if (iso === yestStr) prefix = "昨天 ";
+      }
+      return `📅 ${prefix}${y}/${String(m).padStart(2, "0")}/${String(d).padStart(2, "0")} ${weeks[dt.getDay()]}`;
+    }
+
+    function updateTxDateLabel() {
+      const val = document.getElementById("tx-date")?.value || todayStr();
+      const lbl = document.getElementById("tx-date-label");
+      if (lbl) lbl.textContent = formatTxDateLabel(val);
+    }
+
+    function shiftTxDate(delta) {
+      const input = document.getElementById("tx-date");
+      if (!input) return;
+      const base = input.value || todayStr();
+      const [y, m, d] = base.split("-").map(Number);
+      const dt = new Date(y, (m || 1) - 1, (d || 1) + delta);
+      input.value = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+      updateTxDateLabel();
+    }
+
+    function openTxDatePicker() {
+      const input = document.getElementById("tx-date");
+      if (!input) return;
+      if (typeof input.showPicker === "function") {
+        try { input.showPicker(); } catch (_) { input.focus(); }
+      } else {
+        input.focus();
+      }
+    }
+
+    function updateAmountDisplay() {
+      const el = document.getElementById("tx-amount-display");
+      if (!el) return;
+      const shown = txExpr || "0";
+      el.textContent = "$" + shown;
+      el.classList.toggle("long", shown.length >= 9);
+    }
+
     function openTxModal(id = null) {
       editingTxId = id;
       const delBtn = document.getElementById("tx-delete-btn");
@@ -1585,12 +1875,13 @@
         const tx = state.transactions.find(t => t.id === id);
         if (!tx) return;
         document.getElementById("tx-modal-title").textContent = "編輯紀錄";
-        delBtn.style.display = "inline-flex";
+        delBtn.style.display = "grid";
         txType = tx.type;
         txCatId = tx.catId;
         txExpr = String(tx.amount);
         document.getElementById("tx-date").value = tx.date;
         document.getElementById("tx-account").value = tx.account || "現金";
+        document.getElementById("tx-account-transfer").value = tx.account || "現金";
         document.getElementById("tx-to-account").value = tx.toAccount || "銀行";
         document.getElementById("tx-note").value = tx.note || "";
       } else {
@@ -1601,10 +1892,13 @@
         txCatId = firstExp ? firstExp.id : "";
         txExpr = "0";
         document.getElementById("tx-date").value = todayStr().startsWith(currentMonth) ? todayStr() : `${currentMonth}-01`;
+        document.getElementById("tx-account-transfer").value = document.getElementById("tx-account").value || "現金";
         document.getElementById("tx-note").value = "";
       }
       updateTxModalUI();
       document.getElementById("tx-modal").classList.add("open");
+      const scroller = document.getElementById("tx-cat-scroll");
+      if (scroller) scroller.scrollTop = 0;
     }
 
     function closeTxModal() {
@@ -1624,25 +1918,39 @@
       document.getElementById("tx-type-expense").classList.toggle("active", txType === "expense");
       document.getElementById("tx-type-income").classList.toggle("active", txType === "income");
       document.getElementById("tx-type-transfer").classList.toggle("active", txType === "transfer");
-      document.getElementById("tx-amount-display").textContent = txExpr || "0";
+      updateAmountDisplay();
+      updateTxDateLabel();
+
       const isTransfer = txType === "transfer";
       document.getElementById("tx-cat-grid").style.display = isTransfer ? "none" : "grid";
-      document.getElementById("tx-to-account-wrap").style.display = isTransfer ? "block" : "none";
-      document.getElementById("tx-account-label").textContent = isTransfer ? "轉出帳戶" : "帳戶";
+      document.getElementById("tx-transfer-panel").style.display = isTransfer ? "flex" : "none";
+      document.getElementById("tx-account").style.display = isTransfer ? "none" : "inline-block";
+
+      const selIco = document.getElementById("tx-sel-ico");
+      if (selIco) {
+        if (isTransfer) {
+          selIco.textContent = "🔁";
+        } else {
+          const curCat = state.categories.find(c => c.id === txCatId);
+          selIco.textContent = curCat ? curCat.icon : "🏷️";
+        }
+      }
+
       if (!isTransfer) {
         const cats = state.categories.filter(c => c.type === txType);
-        document.getElementById("tx-cat-grid").innerHTML = cats.map(c => `
-          <button type="button" class="cat-btn ${c.id === txCatId ? "active" : ""}" onclick="txCatId='${c.id}'; updateTxModalUI();">
-            <span class="ico">${c.icon}</span>
-            <span>${escapeHtml(c.name)}</span>
-          </button>`).join("") + `
-          <button type="button" class="cat-btn manage" onclick="openCatModal(null, '${txType}')">
+        document.getElementById("tx-cat-grid").innerHTML = `
+          <button type="button" class="tx-cat-btn add-btn" onclick="openCatModal(null, '${txType}')">
             <span class="ico">＋</span>
-            <span>新增分類</span>
-          </button>
-          <button type="button" class="cat-btn manage" onclick="openCatManager()">
+            <span class="lbl">新增分類</span>
+          </button>` +
+          cats.map(c => `
+          <button type="button" class="tx-cat-btn ${c.id === txCatId ? "active" : ""}" onclick="txCatId='${c.id}'; updateTxModalUI();">
+            <span class="ico">${c.icon}</span>
+            <span class="lbl">${escapeHtml(c.name)}</span>
+          </button>`).join("") + `
+          <button type="button" class="tx-cat-btn manage-btn" onclick="openCatManager()">
             <span class="ico">⚙️</span>
-            <span>刪改分類</span>
+            <span class="lbl">管理分類</span>
           </button>`;
       }
       renderNoteChips();
@@ -1675,7 +1983,7 @@
           if (b.count !== a.count) return b.count - a.count;
           return b.lastAt - a.lastAt;
         })
-        .slice(0, 10);
+        .slice(0, 12);
     }
 
     function renderNoteChips() {
@@ -1690,7 +1998,7 @@
       }
       el.style.display = "flex";
       el.innerHTML = currentNoteChips.map((item, idx) =>
-        `<button type="button" class="note-chip" onclick="pickNoteChip(${idx})">${escapeHtml(item.note)}</button>`
+        `<button type="button" class="note-chip ${item.note === inputVal ? "active" : ""}" onclick="pickNoteChip(${idx})">${escapeHtml(item.note)}</button>`
       ).join("");
     }
 
@@ -1705,31 +2013,77 @@
     }
 
     function padInput(val) {
-      if (txExpr === "0" && val !== "+" && val !== "-") {
+      const ops = "+-×÷*/";
+      const isOp = ops.includes(val);
+      if (val === ".") {
+        const lastNum = txExpr.split(/[+\-×÷*/]/).pop() || "";
+        if (lastNum.includes(".")) return;
+        txExpr = (!lastNum || txExpr === "0") ? (txExpr === "0" ? "0." : txExpr + "0.") : txExpr + ".";
+      } else if (isOp) {
+        if (txExpr === "0" && val === "-") { txExpr = "0-"; }
+        else if (ops.includes(txExpr.slice(-1))) { txExpr = txExpr.slice(0, -1) + val; }
+        else if (txExpr.length < 22) { txExpr += val; }
+      } else if (txExpr === "0") {
         txExpr = val === "00" ? "0" : val;
-      } else if ((val === "+" || val === "-") && /[+-]$/.test(txExpr)) {
-        txExpr = txExpr.slice(0, -1) + val;
-      } else if (txExpr.length < 18) {
+      } else if (txExpr.length < 22) {
         txExpr += val;
       }
-      document.getElementById("tx-amount-display").textContent = txExpr;
+      updateAmountDisplay();
     }
 
     function padBackspace() {
       txExpr = txExpr.length <= 1 ? "0" : txExpr.slice(0, -1);
-      document.getElementById("tx-amount-display").textContent = txExpr;
+      updateAmountDisplay();
     }
 
     function padClear() {
       txExpr = "0";
-      document.getElementById("tx-amount-display").textContent = txExpr;
+      updateAmountDisplay();
     }
 
     function evalExpr(expr) {
-      const clean = expr.replace(/[^0-9+-]/g, "");
-      if (!clean) return 0;
-      const parts = clean.match(/[+-]?[0-9]+/g) || [];
-      return parts.reduce((sum, p) => sum + Number(p), 0);
+      // Safe arithmetic parser supporting +, -, ×, ÷, decimals (no eval)
+      const normalized = String(expr || "")
+        .replace(/×/g, "*")
+        .replace(/÷/g, "/")
+        .replace(/[^0-9.+\-*/]/g, "")
+        .replace(/[+\-*/.]+$/, "");
+      if (!normalized) return 0;
+      const tokens = normalized.match(/\d+(?:\.\d+)?|[+\-*/]/g);
+      if (!tokens || !tokens.length) return 0;
+
+      // Collapse leading sign
+      let i = 0;
+      let sign = 1;
+      if (tokens[0] === "+" || tokens[0] === "-") {
+        sign = tokens[0] === "-" ? -1 : 1;
+        i = 1;
+      }
+      if (i >= tokens.length) return 0;
+
+      // First pass: * and /
+      const vals = [];
+      const addOps = [];
+      let cur = sign * (parseFloat(tokens[i++]) || 0);
+      while (i < tokens.length) {
+        const op = tokens[i++];
+        const rhs = i < tokens.length ? (parseFloat(tokens[i++]) || 0) : 0;
+        if (op === "*") cur *= rhs;
+        else if (op === "/") cur = rhs === 0 ? 0 : cur / rhs;
+        else if (op === "+" || op === "-") {
+          vals.push(cur);
+          addOps.push(op);
+          cur = rhs;
+        }
+      }
+      vals.push(cur);
+
+      // Second pass: + and -
+      let total = vals[0];
+      for (let j = 0; j < addOps.length; j++) {
+        total = addOps[j] === "+" ? total + vals[j + 1] : total - vals[j + 1];
+      }
+      return Number.isFinite(total) ? total : 0;
     }
 
     function saveTx() {
