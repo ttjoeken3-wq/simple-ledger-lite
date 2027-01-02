@@ -638,6 +638,12 @@
     .collapsible-card.open .collapsible-chevron { transform: rotate(180deg); }
     .collapsible-body { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
     .collapsible-card.open .collapsible-body { display: block; }
+    .home-rec-card {
+      background: var(--surface); border-radius: 16px; padding: 12px 14px;
+      margin-bottom: 14px; box-shadow: var(--shadow);
+    }
+    .home-rec-card .collapsible-body { margin-top: 8px; padding-top: 4px; }
+    .home-rec-card .tx-item { padding-left: 2px; padding-right: 2px; }
   </style>
 </head>
 <body>
@@ -1248,46 +1254,76 @@
         return;
       }
 
+      const recItems = filtered.filter(t => !!t.recurringKey);
+      const normalItems = filtered.filter(t => !t.recurringKey);
+
+      const renderTxRow = (t, showDate = false) => {
+        const dTag = showDate ? `<span class="tag">${Number(t.date.slice(5, 7))}/${Number(t.date.slice(8, 10))}</span>` : "";
+        if (t.type === "transfer") {
+          const amtText = state.hideBalance ? "****" : `$${Math.round(t.amount).toLocaleString("zh-TW")}`;
+          const route = `${t.account || "銀行"} → ${t.toAccount || "現金"}`;
+          return `
+            <div class="tx-item" onclick="openTxModal('${t.id}')">
+              <div class="tx-icon">🔄</div>
+              <div class="tx-main">
+                <div class="tx-title">帳戶轉帳 ${dTag}<span class="tag">轉帳</span></div>
+                <div class="tx-sub">${escapeHtml(route)}${t.note ? " · " + escapeHtml(t.note) : ""}</div>
+              </div>
+              <div class="tx-amount transfer">${amtText}</div>
+            </div>`;
+        }
+        const cat = getCat(t.catId);
+        const sign = t.type === "income" ? "+" : "-";
+        const amtText = state.hideBalance ? "****" : `${sign}$${Math.round(t.amount).toLocaleString("zh-TW")}`;
+        return `
+            <div class="tx-item" onclick="openTxModal('${t.id}')">
+              <div class="tx-icon">${cat.icon}</div>
+              <div class="tx-main">
+                <div class="tx-title">${escapeHtml(cat.name)} ${dTag}${t.recurringKey ? '<span class="tag">固定</span>' : ''}</div>
+                <div class="tx-sub">${escapeHtml(t.account || "現金")}${t.note ? " · " + escapeHtml(t.note) : ""}</div>
+              </div>
+              <div class="tx-amount ${t.type}">${amtText}</div>
+            </div>`;
+      };
+
+      let html = "";
+      if (recItems.length) {
+        const recInc = recItems.filter(x => x.type === "income").reduce((s, x) => s + x.amount, 0);
+        const recExp = recItems.filter(x => x.type === "expense").reduce((s, x) => s + x.amount, 0);
+        const parts = [`共 ${recItems.length} 筆`];
+        if (recInc > 0) parts.push(`收 ${fmtMoney(recInc)}`);
+        if (recExp > 0) parts.push(`支 ${fmtMoney(recExp)}`);
+        html += `
+          <div class="home-rec-card collapsible-card ${homeRecurringOpen ? "open" : ""}" id="home-recurring-card">
+            <div class="collapsible-head" role="button" tabindex="0" aria-expanded="${homeRecurringOpen}" onclick="toggleHomeRecurring()">
+              <div class="collapsible-title-wrap">
+                <div class="collapsible-title">🔄 本月固定收支</div>
+                <div class="collapsible-summary">${parts.join(" · ")}</div>
+              </div>
+              <div class="collapsible-actions">
+                <span class="collapsible-chevron" aria-hidden="true">▾</span>
+              </div>
+            </div>
+            <div class="collapsible-body">
+              <div class="tx-list">${recItems.map(t => renderTxRow(t, true)).join("")}</div>
+            </div>
+          </div>`;
+      }
+
       const groups = {};
-      filtered.forEach(t => {
+      normalItems.forEach(t => {
         if (!groups[t.date]) groups[t.date] = [];
         groups[t.date].push(t);
       });
 
       const weekMap = ["日", "一", "二", "三", "四", "五", "六"];
-      container.innerHTML = Object.keys(groups).sort((a, b) => b.localeCompare(a)).map(date => {
+      html += Object.keys(groups).sort((a, b) => b.localeCompare(a)).map(date => {
         const items = groups[date];
         const dayInc = items.filter(x => x.type === "income").reduce((s, x) => s + x.amount, 0);
         const dayExp = items.filter(x => x.type === "expense").reduce((s, x) => s + x.amount, 0);
         const d = new Date(date + "T00:00:00");
         const label = `${d.getMonth() + 1}/${d.getDate()}（${weekMap[d.getDay()]}）`;
-        const rows = items.map(t => {
-          if (t.type === "transfer") {
-            const amtText = state.hideBalance ? "****" : `$${Math.round(t.amount).toLocaleString("zh-TW")}`;
-            const route = `${t.account || "銀行"} → ${t.toAccount || "現金"}`;
-            return `
-            <div class="tx-item" onclick="openTxModal('${t.id}')">
-              <div class="tx-icon">🔄</div>
-              <div class="tx-main">
-                <div class="tx-title">帳戶轉帳 <span class="tag">轉帳</span></div>
-                <div class="tx-sub">${escapeHtml(route)}${t.note ? " · " + escapeHtml(t.note) : ""}</div>
-              </div>
-              <div class="tx-amount transfer">${amtText}</div>
-            </div>`;
-          }
-          const cat = getCat(t.catId);
-          const sign = t.type === "income" ? "+" : "-";
-          const amtText = state.hideBalance ? "****" : `${sign}$${Math.round(t.amount).toLocaleString("zh-TW")}`;
-          return `
-            <div class="tx-item" onclick="openTxModal('${t.id}')">
-              <div class="tx-icon">${cat.icon}</div>
-              <div class="tx-main">
-                <div class="tx-title">${escapeHtml(cat.name)} ${t.recurringKey ? '<span class="tag">固定</span>' : ''}</div>
-                <div class="tx-sub">${escapeHtml(t.account || "現金")}${t.note ? " · " + escapeHtml(t.note) : ""}</div>
-              </div>
-              <div class="tx-amount ${t.type}">${amtText}</div>
-            </div>`;
-        }).join("");
+        const rows = items.map(t => renderTxRow(t, false)).join("");
         return `
           <div class="day-group">
             <div class="day-head">
@@ -1297,6 +1333,17 @@
             <div class="tx-list">${rows}</div>
           </div>`;
       }).join("");
+      container.innerHTML = html;
+    }
+
+    let homeRecurringOpen = false;
+    function toggleHomeRecurring() {
+      homeRecurringOpen = !homeRecurringOpen;
+      const card = document.getElementById("home-recurring-card");
+      if (!card) return;
+      card.classList.toggle("open", homeRecurringOpen);
+      const head = card.querySelector(".collapsible-head");
+      if (head) head.setAttribute("aria-expanded", String(homeRecurringOpen));
     }
 
     function setStatsType(type) {
