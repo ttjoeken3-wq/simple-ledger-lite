@@ -614,6 +614,30 @@
     }
     .list-row:last-child { border-bottom: none; }
     .muted { color: var(--muted); font-size: 0.82rem; }
+
+    /* Collapsible card (for recurring transactions) */
+    .collapsible-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+    }
+    .collapsible-title-wrap {
+      display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1;
+    }
+    .collapsible-title {
+      font-weight: 800; font-size: 0.98rem; display: flex; align-items: center; gap: 6px;
+    }
+    .collapsible-summary {
+      font-size: 0.78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .collapsible-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .collapsible-chevron {
+      width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center;
+      font-size: 0.85rem; color: var(--muted); background: var(--surface-2);
+      transition: transform .18s ease;
+    }
+    .collapsible-card.open .collapsible-chevron { transform: rotate(180deg); }
+    .collapsible-body { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .collapsible-card.open .collapsible-body { display: block; }
   </style>
 </head>
 <body>
@@ -723,14 +747,22 @@
 
     <!-- View 4: Recurring & Settings -->
     <section id="view-more" class="view">
-      <div class="card">
-        <div class="section-title">
-          <span>🔄 固定收支（每月自動產生）</span>
-          <button type="button" class="btn btn-sm" onclick="openRecurringModal()">＋新增</button>
+      <div class="card collapsible-card" id="recurring-card">
+        <div class="collapsible-head" role="button" tabindex="0" aria-expanded="false" aria-controls="recurring-body" onclick="toggleRecurringPanel()">
+          <div class="collapsible-title-wrap">
+            <div class="collapsible-title">🔄 固定收支</div>
+            <div class="collapsible-summary" id="recurring-summary">尚未設定</div>
+          </div>
+          <div class="collapsible-actions">
+            <button type="button" class="btn btn-sm" onclick="event.stopPropagation(); openRecurringModal()">＋新增</button>
+            <span class="collapsible-chevron" aria-hidden="true">▾</span>
+          </div>
         </div>
-        <p class="muted" style="margin:0 0 8px;">開啟 App 時會自動為本月產生尚未建立的固定收支紀錄。</p>
-        <div id="recurring-list"></div>
-        <button type="button" class="btn btn-secondary btn-block" style="margin-top:10px;" onclick="applyRecurringForMonth(currentMonth, true)">立即套用到本月</button>
+        <div class="collapsible-body" id="recurring-body">
+          <p class="muted" style="margin:0 0 8px;">開啟 App 時會自動為本月產生尚未建立的固定收支紀錄。</p>
+          <div id="recurring-list"></div>
+          <button type="button" class="btn btn-secondary btn-block" style="margin-top:10px;" onclick="applyRecurringForMonth(currentMonth, true)">立即套用到本月</button>
+        </div>
       </div>
 
       <div class="card">
@@ -1725,11 +1757,30 @@
       return true;
     }
 
+    function toggleRecurringPanel(forceOpen) {
+      const card = document.getElementById("recurring-card");
+      if (!card) return;
+      const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : !card.classList.contains("open");
+      card.classList.toggle("open", shouldOpen);
+      const head = card.querySelector(".collapsible-head");
+      if (head) head.setAttribute("aria-expanded", String(shouldOpen));
+    }
+
     function renderRecurring() {
       const el = document.getElementById("recurring-list");
+      const summaryEl = document.getElementById("recurring-summary");
       if (!state.recurring.length) {
+        if (summaryEl) summaryEl.textContent = "尚未設定 · 點此展開";
         el.innerHTML = `<div class="muted">尚未設定固定收支，例如房租、薪水或串流訂閱。</div>`;
         return;
+      }
+      if (summaryEl) {
+        const expSum = state.recurring.filter(r => r.type !== "income").reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const incSum = state.recurring.filter(r => r.type === "income").reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const parts = [`共 ${state.recurring.length} 筆`];
+        if (expSum > 0) parts.push(`支出 ${fmtMoney(expSum)}`);
+        if (incSum > 0) parts.push(`收入 ${fmtMoney(incSum)}`);
+        summaryEl.textContent = parts.join(" · ");
       }
       el.innerHTML = state.recurring.map(r => {
         const cat = getCat(r.catId);
@@ -1772,6 +1823,7 @@
       closeRecurringModal();
       applyRecurringForMonth(currentMonth, false);
       renderRecurring();
+      toggleRecurringPanel(true);
       renderHome();
       showToast("已新增固定收支");
     }
